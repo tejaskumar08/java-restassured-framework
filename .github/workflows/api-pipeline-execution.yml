@@ -1,0 +1,82 @@
+name: API Automation Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "Select environment"
+        required: true
+        default: "qa"
+        type: choice
+        options:
+          - qa
+          - staging
+          - prod
+      suite:
+        description: "Select test suite"
+        required: true
+        default: "api"
+        type: choice
+        options:
+          - api
+          - ui
+          - db
+      test_type:
+        description: "Type of tests"
+        required: true
+        default: "smoke"
+        type: choice
+        options:
+          - smoke
+          - regression
+      region:
+        description: "Select region to run"
+        required: true
+        default: "east-us"
+        type: choice
+        options:
+          - east-us
+          - west-us
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v3
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Run tests with parameters
+        run: |
+          echo "Environment: ${{ github.event.inputs.env}}"
+          echo "Suite: ${{ github.event.inputs.suite}}"
+          echo "Test type: ${{ github.event.inputs.test_type}}"
+          echo "Region: ${{ github.event.inputs.region}}"
+          
+          mvn clean test \
+            -Denv = ${{github.event.inputs.env}} \
+            -Dsuite = ${{ github.event.inputs.suite}} \
+            -DtestType = ${{ github.event.inputs.test_type}} \
+            -Dregion = ${{ github.event.inputs.region}}
+
+      - name: Generate Allure Report
+        run: mvn allure:report
+
+      - name: Upload Allure Results
+        uses: actions/upload-artifact@v3
+        with:
+          name: allure-report
+          path: target/site/allure-maven-plugin
+
+      - name: Upload Logs
+        uses: actions/upload-artifact@v3
+        with:
+          name: test-logs
+          path: target/logs
